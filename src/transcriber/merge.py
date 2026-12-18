@@ -42,7 +42,10 @@ class Word:
 
 @dataclass(frozen=True)
 class Turn:
-    """A time span from pyannote's *exclusive* diarization, one speaker."""
+    """A time span from pyannote's *exclusive* diarization, one speaker.
+
+    (GLOSSARY: diarization turn)
+    """
 
     start: float
     end: float

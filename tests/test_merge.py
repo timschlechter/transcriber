@@ -156,12 +156,12 @@ def test_human_facing_artifacts_never_carry_a_spacing_defect():
     # vacuously clean...
     assert [u.text for u in result.utterances] == ["Wel zijn hier", "hoi"]
     # ...and neither human-facing artifact carries a double space between
-    # words nor a space immediately after the speaker label.
+    # words nor two or more whitespace after the speaker label.
     for kind, artifact in (("txt", result.txt), ("srt", result.srt)):
         assert "  " not in artifact, f"{kind} carries a double space:\n{artifact}"
         assert not re.search(
             r"SPEAKER_\w+:[ \t]{2}", artifact
-        ), f"{kind} carries a space after the speaker label:\n{artifact}"
+        ), f"{kind} carries two or more whitespace after the speaker label:\n{artifact}"
 
 
 def test_a_word_straddling_a_turn_boundary_goes_to_the_turn_it_overlaps_most():

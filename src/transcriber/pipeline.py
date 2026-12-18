@@ -2,10 +2,9 @@
 
 The pipeline owns the heavy stages — audio extraction, transcription,
 diarization — and every byte of file I/O. It reaches the pure assembly
-module (``transcriber.merge``) across the spec's single seam: a
-``TranscriptSource`` implementation (``StageSource`` below) adapts the
-stages' own word and turn shapes to the seam's, so neither the stages
-nor the pure module change shape.
+module (``transcriber.merge``) across the spec's single seam: the
+stages speak the merge module's own word and turn types, so
+``StageSource`` below passes them straight across — nothing to adapt.
 
 The model-backed stages are injectable (``transcribe_stage``,
 ``load_pipeline``, ``diarize_stage``) so the whole slice — merge,
@@ -62,42 +61,30 @@ class RunSummary:
 
 
 class StageSource:
-    """The pipeline's ``TranscriptSource``: adapts the stages to the seam.
+    """The pipeline's ``TranscriptSource``: the stages, straight across
+    the seam.
 
-    ``transcriber.asr`` and ``transcriber.diarize`` emit their own shapes:
-    ``asr.Word`` is ``(text, start, end)`` while ``merge.Word`` is
-    ``(start, end, text)``, and the two ``Turn`` classes are structurally
-    identical but distinct — dataclass equality is class-scoped. The seam
-    consumes ``transcriber.merge``'s types, so this adapter converts by
-    attribute: the stage modules and the pure module stay untouched.
+    The transcription and diarization stages speak the merge module's own
+    ``Word`` and ``Turn`` types — one canonical word and turn type across
+    the stages — so there is nothing to convert: the words and turns the
+    stages produced pass through untouched.
     """
 
     def __init__(
         self,
-        words: Sequence[asr.Word],
-        turns: Sequence[diarize.Turn],
+        words: Sequence[merge.Word],
+        turns: Sequence[merge.Turn],
     ) -> None:
         self._words = words
         self._turns = turns
 
     def words(self) -> list[merge.Word]:
-        """The transcribed words, adapted to the seam's ``Word`` type."""
-        # TRAP: the two Word dataclasses carry the SAME fields in
-        # DIFFERENT order — asr.Word(text, start, end) vs merge.Word
-        # (start, end, text). Positional construction across the two
-        # compiles and runs but silently mis-times everything; convert by
-        # attribute, never positionally.
-        return [
-            merge.Word(start=word.start, end=word.end, text=word.text)
-            for word in self._words
-        ]
+        """The transcribed words, unchanged."""
+        return list(self._words)
 
     def turns(self) -> list[merge.Turn]:
-        """The diarization turns, adapted to the seam's ``Turn`` type."""
-        return [
-            merge.Turn(start=turn.start, end=turn.end, speaker=turn.speaker)
-            for turn in self._turns
-        ]
+        """The diarization turns, unchanged."""
+        return list(self._turns)
 
 
 def transcribe_recording(
@@ -208,7 +195,7 @@ def _write_artifacts(
 def _duration(
     wav_path: Path,
     transcription: asr.Transcription,
-    turns: Sequence[diarize.Turn],
+    turns: Sequence[merge.Turn],
 ) -> float:
     """The intermediate WAV's duration — the audio the models consumed.
 

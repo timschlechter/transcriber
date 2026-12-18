@@ -34,6 +34,8 @@ from pathlib import Path
 
 import mlx_whisper
 
+from transcriber.merge import Word
+
 #: Default Whisper model. The ``mlx-whisper`` package defaults to a tiny
 #: model; that default is never used here — a model is always passed.
 DEFAULT_MODEL = "mlx-community/whisper-large-v3-turbo"
@@ -44,21 +46,6 @@ FALLBACK_MODEL = "mlx-community/whisper-large-v3-mlx"
 
 #: Transcription language; Dutch by default, overridable per run.
 DEFAULT_LANGUAGE = "nl"
-
-
-@dataclass(frozen=True)
-class Word:
-    """The smallest unit Whisper produces: a token of text with a time.
-
-    ``text`` is kept exactly as Whisper emitted it (which may include a
-    leading space or attached punctuation); ``start``/``end`` are seconds
-    from the start of the recording. Joining or trimming for rendering is
-    the merge stage's job, not this stage's.
-    """
-
-    text: str
-    start: float
-    end: float
 
 
 @dataclass(frozen=True)

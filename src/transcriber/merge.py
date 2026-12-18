@@ -26,7 +26,13 @@ from typing import Protocol, Sequence
 
 @dataclass(frozen=True)
 class Word:
-    """The smallest unit Whisper produces: a token of text with times."""
+    """The smallest unit Whisper produces: a token of text with times.
+
+    ``text`` is kept exactly as the transcription stage emitted it (which
+    may include a leading space or attached punctuation); ``start``/``end``
+    are seconds from the start of the recording. Whitespace is collapsed
+    and trimmed only when rendering the human-facing text.
+    """
 
     start: float
     end: float

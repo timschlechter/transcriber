@@ -13,24 +13,12 @@ and this module never undoes them.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+
+from transcriber.merge import Turn
 
 #: The only pipeline this project may load: locally hosted (ADR-0001,
 #: ADR-0002). The server-processed variant is banned and never used.
 PIPELINE_ID = "pyannote/speaker-diarization-community-1"
-
-
-@dataclass(frozen=True)
-class Turn:
-    """A diarization turn: a time span assigned to exactly one speaker.
-
-    Taken from pyannote's *exclusive* diarization — no two turns overlap
-    (GLOSSARY: diarization turn).
-    """
-
-    start: float
-    end: float
-    speaker: str
 
 
 def load_pipeline():

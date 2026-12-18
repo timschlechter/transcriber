@@ -22,9 +22,14 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import TYPE_CHECKING, Mapping, Sequence
 
 from transcriber import merge
+
+if TYPE_CHECKING:
+    # Type-only on purpose: a runtime import of the pipeline would drag
+    # the model-backed stages into this model-free module.
+    from transcriber.pipeline import Artifacts
 
 SIDECAR_SUFFIX = ".speakers.json"
 """The sidecar suffix: ``<stem>.transcript`` + ``.speakers.json``.
@@ -182,20 +187,21 @@ def _format_report(
     return "\n".join(lines)
 
 
-def rename_speakers(
-    txt: Path | str,
-    srt: Path | str,
-    transcript_json: Path | str,
-    pairs: Sequence[str],
-) -> RenameResult:
+def rename_speakers(artifacts: Artifacts, pairs: Sequence[str]) -> RenameResult:
     """Apply ``LABEL=NAME`` renames to an existing transcript's artifacts.
 
+    ``artifacts`` is the artifact triple — ``.txt``, ``.srt`` and the
+    ``.json`` source of truth — as one unit (``pipeline.Artifacts``).
     Rewrites only the human-facing ``txt`` and ``srt``, re-rendered from
     the ``transcript_json`` source of truth (which is never written) with
     the speaker-name sidecar applied and persisted. Model-free and fast:
     no stage runs, no model loads, no network.
     """
-    txt, srt, transcript_json = Path(txt), Path(srt), Path(transcript_json)
+    txt, srt, transcript_json = (
+        Path(artifacts.txt),
+        Path(artifacts.srt),
+        Path(artifacts.json),
+    )
     if not transcript_json.exists():
         raise RenameError(
             f"no transcript found at {transcript_json} — "

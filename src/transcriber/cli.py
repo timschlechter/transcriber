@@ -193,10 +193,8 @@ def _main_rename(argv: list[str]) -> int:
         # must not pull the hub in before the commands can act.
         from transcriber import pipeline
 
-        txt, srt, transcript_json = pipeline.artifact_paths(
-            args.recording, args.output_dir
-        )
-        rename.rename_speakers(txt, srt, transcript_json, args.renames)
+        artifacts = pipeline.artifact_paths(args.recording, args.output_dir)
+        rename.rename_speakers(artifacts, args.renames)
     except rename.RenameError as exc:
         # Expected failures get a clean one-line report, not a traceback.
         print(f"transcribe: {exc}", file=sys.stderr)

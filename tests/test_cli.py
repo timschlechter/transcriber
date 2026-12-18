@@ -37,10 +37,10 @@ def pipeline_calls(monkeypatch):
 @pytest.fixture
 def rename_calls(monkeypatch):
     """Replace the rename operation with a recorder: delegation again."""
-    calls: list[tuple[str, str, str, list]] = []
+    calls: list[tuple[pipeline.Artifacts, list]] = []
 
-    def fake_rename_speakers(txt, srt, transcript_json, pairs):
-        calls.append((str(txt), str(srt), str(transcript_json), list(pairs)))
+    def fake_rename_speakers(artifacts, pairs):
+        calls.append((artifacts, list(pairs)))
 
     monkeypatch.setattr(rename, "rename_speakers", fake_rename_speakers)
     return calls
@@ -136,17 +136,18 @@ def test_cli_reports_a_refused_run_cleanly(tmp_path, monkeypatch, capsys):
 
 
 def test_cli_rename_delegates_to_the_rename_operation(rename_calls, tmp_path):
-    # The rename subcommand locates the artifacts next to the recording and
-    # delegates the LABEL=NAME pairs to the rename operation.
+    # The rename subcommand locates the artifacts next to the recording —
+    # the triple as one unit — and delegates the LABEL=NAME pairs to the
+    # rename operation.
     code = cli.main(
         ["rename", str(tmp_path / "meeting.m4a"), "SPEAKER_00=Tim", "SPEAKER_01=Sara"]
     )
 
     assert code == 0
-    txt, srt, json_path, pairs = rename_calls[0]
-    assert txt == str(tmp_path / "meeting.transcript.txt")
-    assert srt == str(tmp_path / "meeting.transcript.srt")
-    assert json_path == str(tmp_path / "meeting.transcript.json")
+    artifacts, pairs = rename_calls[0]
+    assert artifacts.txt == tmp_path / "meeting.transcript.txt"
+    assert artifacts.srt == tmp_path / "meeting.transcript.srt"
+    assert artifacts.json == tmp_path / "meeting.transcript.json"
     assert pairs == ["SPEAKER_00=Tim", "SPEAKER_01=Sara"]
 
 
@@ -163,15 +164,15 @@ def test_cli_rename_honours_the_output_dir(rename_calls, tmp_path):
     )
 
     assert code == 0
-    txt, _, json_path, _ = rename_calls[0]
-    assert txt == str(tmp_path / "out" / "meeting.transcript.txt")
-    assert json_path == str(tmp_path / "out" / "meeting.transcript.json")
+    artifacts, _ = rename_calls[0]
+    assert artifacts.txt == tmp_path / "out" / "meeting.transcript.txt"
+    assert artifacts.json == tmp_path / "out" / "meeting.transcript.json"
 
 
 def test_cli_rename_reports_a_refusal_cleanly(tmp_path, monkeypatch, capsys):
     # A refused rename gets a clean one-line report and a low exit code,
     # never a traceback.
-    def refusing(txt, srt, transcript_json, pairs):
+    def refusing(artifacts, pairs):
         raise rename.RenameError(
             "unknown speaker label 'SPEAKER_99' — this transcript has: "
             "SPEAKER_00, SPEAKER_01"

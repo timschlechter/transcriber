@@ -33,12 +33,22 @@ The artifacts are ``<stem>.transcript.txt/.srt/.json`` — the repo's
 never dirty ``git status``.
 """
 
-ARTIFACT_SUFFIXES = (".txt", ".srt", ".json")
-"""The three artifacts: readable transcript, subtitles, source of truth."""
-
-
 class OutputExistsError(RuntimeError):
     """Raised when a target artifact exists and overwriting was not forced."""
+
+
+@dataclass(frozen=True)
+class Artifacts:
+    """The three transcript artifacts: one unit, named by role.
+
+    The triple always travels together — the pipeline writes it, the CLI
+    locates it, the rename rewrites two of its members from the ``.json`` —
+    so it travels as one value with names, never as a positional tuple.
+    """
+
+    txt: Path
+    srt: Path
+    json: Path
 
 
 @dataclass(frozen=True)
@@ -135,20 +145,22 @@ def transcribe_recording(
 
 def artifact_paths(
     recording: Path | str, output_dir: Path | str | None = None
-) -> tuple[Path, Path, Path]:
-    """The three artifact targets, as ``(txt, srt, json)`` paths.
+) -> Artifacts:
+    """The three artifact targets, as one unit.
 
     Next to the input by default; in ``output_dir`` when one is chosen.
     """
     recording = Path(recording)
     base = Path(output_dir) if output_dir is not None else recording.parent
-    return tuple(
-        base / f"{recording.stem}{TRANSCRIPT_MARK}{suffix}"
-        for suffix in ARTIFACT_SUFFIXES
+    stem = f"{recording.stem}{TRANSCRIPT_MARK}"
+    return Artifacts(
+        txt=base / f"{stem}.txt",
+        srt=base / f"{stem}.srt",
+        json=base / f"{stem}.json",
     )
 
 
-def _refuse_existing(targets: tuple[Path, Path, Path], *, force: bool) -> None:
+def _refuse_existing(targets: Artifacts, *, force: bool) -> None:
     """Refuse to run when a target artifact already exists, unless forced.
 
     An existing target is an error (spec, *Output contract*): a previous
@@ -158,7 +170,11 @@ def _refuse_existing(targets: tuple[Path, Path, Path], *, force: bool) -> None:
     """
     if force:
         return
-    existing = [str(path) for path in targets if path.exists()]
+    existing = [
+        str(path)
+        for path in (targets.txt, targets.srt, targets.json)
+        if path.exists()
+    ]
     if existing:
         raise OutputExistsError(
             f"transcript artifacts already exist: {', '.join(existing)} — "
@@ -167,7 +183,7 @@ def _refuse_existing(targets: tuple[Path, Path, Path], *, force: bool) -> None:
 
 
 def _write_artifacts(
-    targets: tuple[Path, Path, Path],
+    targets: Artifacts,
     assembly: merge.Assembly,
     *,
     output_dir: Path | str | None = None,
@@ -179,10 +195,9 @@ def _write_artifacts(
     """
     if output_dir is not None:
         Path(output_dir).mkdir(parents=True, exist_ok=True)
-    txt, srt, json_path = targets
-    txt.write_text(assembly.txt, encoding="utf-8")
-    srt.write_text(assembly.srt, encoding="utf-8")
-    json_path.write_text(assembly.json, encoding="utf-8")
+    targets.txt.write_text(assembly.txt, encoding="utf-8")
+    targets.srt.write_text(assembly.srt, encoding="utf-8")
+    targets.json.write_text(assembly.json, encoding="utf-8")
 
 
 def _duration(

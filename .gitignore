@@ -1,0 +1,30 @@
+# Recordings — never commit media (spec: version control decision)
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.m4a
+*.mp3
+*.wav
+*.flac
+
+# Generated transcripts and intermediate audio — written next to the input;
+# patterns cover the expected artifact suffixes (refine when the tool's
+# output naming is final)
+*.srt
+*.transcript.*
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Model / dependency caches
+.cache/
+
+# macOS
+.DS_Store

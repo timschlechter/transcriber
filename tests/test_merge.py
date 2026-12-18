@@ -12,7 +12,7 @@ import json
 
 import pytest
 
-from transcriber.merge import Options, Turn, Utterance, Word, assemble
+from transcriber.merge import Turn, Utterance, Word, assemble
 
 
 class FakeSource:
@@ -208,7 +208,7 @@ def test_txt_renders_speaker_and_timestamp_per_utterance():
         ],
     )
 
-    result = assemble(source, options=Options())
+    result = assemble(source)
 
     assert result.txt == (
         "[00:00:01.234] SPEAKER_00: Hallo daar\n"

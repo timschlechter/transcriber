@@ -66,16 +66,6 @@ class TranscriptSource(Protocol):
 
 
 @dataclass(frozen=True)
-class Options:
-    """Knobs for the merge + render.
-
-    The merge algorithm itself needs no configuration; this is the stable
-    extension point through which the pipeline can pass settings across the
-    seam without changing its signature.
-    """
-
-
-@dataclass(frozen=True)
 class Assembly:
     """The result of one merge: utterances and the rendered artifacts."""
 
@@ -147,9 +137,7 @@ def _assigned_turn(word: Word, turns: Sequence[Turn]) -> Turn:
     )
 
 
-def assemble(
-    source: TranscriptSource, options: Options | None = None
-) -> Assembly:
+def assemble(source: TranscriptSource) -> Assembly:
     """Merge the seam's words and turns into the assembly result."""
     words = source.words()
     turns = source.turns()

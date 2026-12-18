@@ -1,9 +1,19 @@
-"""Thin CLI: parses arguments and delegates to the pipeline (ticket 06).
+"""Thin CLI: parses arguments and delegates (tickets 06, 07).
 
 The pipeline (ticket 06) owns the model-backed stages, the merge and all
 file I/O; this entrypoint only parses arguments, enforces the environment
 contract, and delegates. The run summary the pipeline prints is the
 user-facing result of a successful run.
+
+Two operations share this entrypoint:
+
+- ``transcribe <recording> [options]`` — the end-to-end run;
+- ``transcribe rename <recording> LABEL=NAME ...`` — the ticket-07 speaker
+  rename: it rewrites only the human-facing artifacts from the ``.json``
+  source of truth, loading no model and touching no network. The rename
+  path therefore has no privacy surface to verify (it imports no stage
+  module and reaches no model); the privacy wiring still applies to the
+  package import, which precedes everything.
 
 Import order is load-bearing: importing the ``transcriber`` package wires
 the privacy contract (ADR-0001) before anything heavy loads.
@@ -14,7 +24,10 @@ from __future__ import annotations
 import argparse
 import sys
 
-from transcriber import audio, ffmpeg, pipeline, privacy
+from transcriber import audio, ffmpeg, pipeline, privacy, rename
+
+RENAME_SUBCOMMAND = "rename"
+"""The subcommand word that selects the speaker-rename operation."""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -23,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Transcribe a recording with speaker labels, entirely on this "
             "machine — no audio leaves the Mac."
+        ),
+        epilog=(
+            "Rename a speaker on an existing transcript without "
+            "re-transcribing: transcribe rename <recording> SPEAKER_00=Tim"
         ),
     )
     parser.add_argument(
@@ -59,7 +76,44 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def build_rename_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="transcribe rename",
+        description=(
+            "Rename machine speaker labels to speaker names on an existing "
+            "transcript. The .json source of truth is not modified; the "
+            "human-facing .txt and .srt are rewritten from it, and the "
+            "names persist in a speaker-name sidecar. No transcription or "
+            "diarization is re-run."
+        ),
+    )
+    parser.add_argument(
+        "recording", help="path to the recording the transcript belongs to"
+    )
+    parser.add_argument(
+        "renames",
+        metavar="LABEL=NAME",
+        nargs="+",
+        help="speaker label(s) to rename, e.g. SPEAKER_00=Tim",
+    )
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        metavar="DIR",
+        help="the transcript artifacts live here instead of next to the input",
+    )
+    return parser
+
+
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv[:1] == [RENAME_SUBCOMMAND]:
+        return _main_rename(argv[1:])
+    return _main_transcribe(argv)
+
+
+def _main_transcribe(argv: list[str]) -> int:
     args = build_parser().parse_args(argv)
 
     # Enforced before any real work: the contract must be in force, and
@@ -81,6 +135,24 @@ def main(argv: list[str] | None = None) -> int:
         pipeline.OutputExistsError,
         audio.AudioExtractionError,
     ) as exc:
+        # Expected failures get a clean one-line report, not a traceback.
+        print(f"transcribe: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _main_rename(argv: list[str]) -> int:
+    args = build_rename_parser().parse_args(argv)
+
+    # No privacy.verify() here on purpose: the rename operation loads no
+    # model and touches no network — it is pure JSON/string work — so
+    # there is no privacy surface for it to enforce.
+    try:
+        txt, srt, transcript_json = pipeline.artifact_paths(
+            args.recording, args.output_dir
+        )
+        rename.rename_speakers(txt, srt, transcript_json, args.renames)
+    except rename.RenameError as exc:
         # Expected failures get a clean one-line report, not a traceback.
         print(f"transcribe: {exc}", file=sys.stderr)
         return 1

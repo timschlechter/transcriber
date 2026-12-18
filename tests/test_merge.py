@@ -9,6 +9,7 @@ network, no file I/O; the whole suite runs in milliseconds.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -125,6 +126,42 @@ def test_word_tokens_carrying_whitespace_render_with_single_spacing():
     assert result.txt == "[00:00:00.000] SPEAKER_00: Wel zijn hier\n"
     assert "SPEAKER_00: Wel zijn hier\n" in result.srt
     assert '"text": " Wel"' in result.json
+
+
+def test_human_facing_artifacts_never_carry_a_spacing_defect():
+    # Guard for the acceptance-run bug class: Whisper word tokens carry
+    # surrounding whitespace (" wel"), and any join or rendering change that
+    # stops normalising would double-space the human-facing artifacts —
+    # between words, and after the speaker label. The invariant is asserted
+    # on the rendered artifacts themselves, so the guard bites whatever the
+    # tokens look like.
+    source = FakeSource(
+        words=[
+            Word(start=0.0, end=0.5, text="  Wel  "),
+            Word(start=0.5, end=1.0, text=" zijn"),
+            Word(start=1.0, end=1.5, text="hier "),
+            # A speaker change starts a new utterance; its first token
+            # carries a leading space too.
+            Word(start=1.5, end=2.0, text=" hoi"),
+        ],
+        turns=[
+            Turn(start=0.0, end=1.5, speaker="SPEAKER_00"),
+            Turn(start=1.5, end=2.0, speaker="SPEAKER_01"),
+        ],
+    )
+
+    result = assemble(source)
+
+    # The utterances carry the normalised text — the artifacts are not
+    # vacuously clean...
+    assert [u.text for u in result.utterances] == ["Wel zijn hier", "hoi"]
+    # ...and neither human-facing artifact carries a double space between
+    # words nor a space immediately after the speaker label.
+    for kind, artifact in (("txt", result.txt), ("srt", result.srt)):
+        assert "  " not in artifact, f"{kind} carries a double space:\n{artifact}"
+        assert not re.search(
+            r"SPEAKER_\w+:[ \t]{2}", artifact
+        ), f"{kind} carries a space after the speaker label:\n{artifact}"
 
 
 def test_a_word_straddling_a_turn_boundary_goes_to_the_turn_it_overlaps_most():

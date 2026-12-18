@@ -10,6 +10,11 @@ The merge is per word, not per segment (ADR-0003): each word is assigned to
 the diarization turn that overlaps it most; when no turn overlaps the word,
 the nearest turn is used (nearer midpoint wins; on a tie, the later turn).
 Consecutive words assigned to the same speaker group into one utterance.
+
+The join is whitespace-normalized: Whisper word tokens carry surrounding
+whitespace (" wel"), so the human-facing text collapses whitespace runs to
+single spaces and trims the ends. The .json keeps the raw token text —
+it is the source of truth.
 """
 
 from __future__ import annotations
@@ -85,13 +90,16 @@ def merge(words: Sequence[Word], turns: Sequence[Turn]) -> list[Utterance]:
     utterances: list[Utterance] = []
     for word in words:
         turn = _assigned_turn(word, turns)
+        # Whisper word tokens carry surrounding whitespace (" wel"): collapse
+        # runs to single spaces and trim, so the join below never doubles up.
+        text = " ".join(word.text.split())
         if utterances and utterances[-1].speaker == turn.speaker:
             last = utterances[-1]
             utterances[-1] = Utterance(
                 speaker=last.speaker,
                 start=last.start,
                 end=word.end,
-                text=f"{last.text} {word.text}",
+                text=" ".join(part for part in (last.text, text) if part),
             )
         else:
             utterances.append(
@@ -99,7 +107,7 @@ def merge(words: Sequence[Word], turns: Sequence[Turn]) -> list[Utterance]:
                     speaker=turn.speaker,
                     start=word.start,
                     end=word.end,
-                    text=word.text,
+                    text=text,
                 )
             )
     return utterances

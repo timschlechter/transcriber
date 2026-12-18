@@ -102,6 +102,31 @@ def test_a_speaker_change_inside_one_segment_splits_the_utterances():
     ]
 
 
+def test_word_tokens_carrying_whitespace_render_with_single_spacing():
+    # Whisper word tokens often carry a leading space (" wel"); joined onto a
+    # joiner space they would double-space the human-facing text, and a first
+    # token's leading space would double the space after the speaker label.
+    # The utterance text collapses runs to single spaces and starts clean;
+    # the .json keeps the raw token text (source of truth).
+    source = FakeSource(
+        words=[
+            Word(start=0.0, end=0.5, text=" Wel"),
+            Word(start=0.5, end=1.0, text=" zijn"),
+            Word(start=1.0, end=1.5, text="hier"),
+        ],
+        turns=[Turn(start=0.0, end=2.0, speaker="SPEAKER_00")],
+    )
+
+    result = assemble(source)
+
+    assert result.utterances == [
+        Utterance(speaker="SPEAKER_00", start=0.0, end=1.5, text="Wel zijn hier")
+    ]
+    assert result.txt == "[00:00:00.000] SPEAKER_00: Wel zijn hier\n"
+    assert "SPEAKER_00: Wel zijn hier\n" in result.srt
+    assert '"text": " Wel"' in result.json
+
+
 def test_a_word_straddling_a_turn_boundary_goes_to_the_turn_it_overlaps_most():
     # The word straddles the boundary at 2.4 s; it overlaps both turns but
     # lies more inside SPEAKER_01, which must win.

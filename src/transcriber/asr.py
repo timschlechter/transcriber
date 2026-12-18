@@ -31,7 +31,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Union
 
 import mlx_whisper
 
@@ -90,7 +89,7 @@ class Transcription:
 
 
 def transcribe(
-    wav_path: Union[str, Path],
+    wav_path: Path | str,
     *,
     language: str = DEFAULT_LANGUAGE,
     model: str = DEFAULT_MODEL,

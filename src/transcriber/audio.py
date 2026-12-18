@@ -57,7 +57,9 @@ def extract_intermediate_wav(
         "-c:a", "pcm_s16le",
         str(wav_path),
     ]
-    proc = subprocess.run(command, capture_output=True, text=True)
+    # check=False: a non-zero returncode is handled explicitly below, where
+    # ffmpeg's stderr is translated into project-specific errors.
+    proc = subprocess.run(command, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         wav_path.unlink(missing_ok=True)  # drop any partial output
         stderr = proc.stderr.strip()

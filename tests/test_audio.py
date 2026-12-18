@@ -85,9 +85,11 @@ def test_audio_file_goes_through_the_same_code_path(audio_only_recording):
 
 
 def test_recording_without_audio_stream_fails_clearly(video_without_audio):
-    with pytest.raises(audio.NoAudioStreamError, match="no usable audio stream"):
-        with audio.extract_intermediate_wav(video_without_audio):
-            pass  # never reached
+    with (
+        pytest.raises(audio.NoAudioStreamError, match="no usable audio stream"),
+        audio.extract_intermediate_wav(video_without_audio),
+    ):
+        pass  # never reached
 
 
 def test_intermediate_wav_is_deleted_by_default(video_with_audio):
@@ -104,6 +106,8 @@ def test_intermediate_wav_is_retained_when_kept(video_with_audio):
 
 def test_missing_recording_fails_clearly(tmp_path):
     missing = tmp_path / "nowhere.mp4"
-    with pytest.raises(audio.AudioExtractionError, match="not found"):
-        with audio.extract_intermediate_wav(missing):
-            pass  # never reached
+    with (
+        pytest.raises(audio.AudioExtractionError, match="not found"),
+        audio.extract_intermediate_wav(missing),
+    ):
+        pass  # never reached

@@ -361,7 +361,11 @@ def test_importing_the_merge_module_pulls_in_no_models():
         "('torch', 'pyannote', 'mlx', 'huggingface_hub'))]; "
         "assert not heavy, heavy"
     )
+    # check=False: the returncode is asserted below, with stderr as message.
     result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr

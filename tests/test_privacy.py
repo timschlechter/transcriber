@@ -36,6 +36,7 @@ def _run_fresh(code: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         env=_clean_env(),
+        check=False,  # callers assert the returncode and inspect stderr
     )
 
 

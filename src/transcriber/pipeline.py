@@ -19,9 +19,9 @@ from __future__ import annotations
 
 import time
 import wave
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Sequence
 
 from transcriber import asr, audio, diarize, merge
 

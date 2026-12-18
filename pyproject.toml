@@ -15,6 +15,7 @@ transcribe = "transcriber.cli:main"
 [dependency-groups]
 dev = [
     "pytest>=8.0",
+    "ruff>=0.17.8",
 ]
 
 [build-system]
@@ -26,3 +27,32 @@ packages = ["src/transcriber"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+# Conservative, explicit rule selection, pinned here so that ruff's default
+# set — which has changed between ruff versions — can never silently alter
+# what this repo enforces. Every rule is unambiguous and, where a fix exists,
+# machine-applicable; nothing is ignored or suppressed.
+#
+# - E4/E7/E9: pycodestyle's real errors. E501 (line length) is deliberately
+#   NOT selected: it is cosmetic churn, not a correctness signal.
+# - F: pyflakes (unused/undefined names).
+# - I: import sorting.
+# - UP: pyupgrade. The target version is inferred from requires-python
+#   (>=3.12,<3.13), so every UP fix is a safe 3.12 modernization.
+# - SIM117, PLW1510, RUF100 are pinned individually rather than by family:
+#   these are the only rules from SIM/PLW/RUF that fire on this codebase,
+#   and the broader families are noisier than their value here (e.g. the
+#   RUF001-RUF003 ambiguous-unicode rules against docstring prose). If a
+#   family is ever widened, re-scan and record what it surfaces.
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "I",
+    "UP",
+    "SIM117",
+    "PLW1510",
+    "RUF100",
+]

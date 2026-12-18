@@ -130,8 +130,9 @@ def _waveform(wav_path) -> dict:
     rather than torchcodec — torchcodec is exactly what failed on the
     file-path attempt.
     """
-    import torch
     import wave
+
+    import torch
 
     with wave.open(str(wav_path), "rb") as f:
         channels = f.getnchannels()

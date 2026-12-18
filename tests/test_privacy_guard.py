@@ -138,6 +138,7 @@ def _run_fresh(code: str, **overrides: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         env=_clean_env(**overrides),
+        check=False,  # callers assert the returncode and inspect stderr
     )
 
 

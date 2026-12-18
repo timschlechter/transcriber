@@ -12,6 +12,9 @@ else heavy) can be imported — so a later refactor cannot silently lose them:
   offline. It is set by default; the one-time first-run model download (the
   gated community-1 pipeline, deferred to the first-run ticket) opts out by
   exporting ``HF_HUB_OFFLINE=0`` for that single step.
+- ``HF_HUB_DISABLE_TELEMETRY=1``: huggingface_hub telemetry is on by
+  default, and both mlx-whisper and pyannote depend on it. Forced here for
+  the same reason as pyannote's: nothing leaves the machine.
 
 The locally-hosted ``pyannote/speaker-diarization-community-1`` pipeline is
 the only pipeline this project may load. ``precision-2`` shares its API but
@@ -24,6 +27,7 @@ import os
 
 # Forced, not defaulted: an ambient value is never honoured.
 os.environ["PYANNOTE_METRICS_ENABLED"] = "0"
+os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 
 # Offline by default; explicit opt-out for the one-time model download.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -43,12 +47,18 @@ def verify() -> dict[str, str]:
     enforced = {
         "PYANNOTE_METRICS_ENABLED": os.environ.get("PYANNOTE_METRICS_ENABLED"),
         "HF_HUB_OFFLINE": os.environ.get("HF_HUB_OFFLINE"),
+        "HF_HUB_DISABLE_TELEMETRY": os.environ.get("HF_HUB_DISABLE_TELEMETRY"),
     }
     problems = []
     if enforced["PYANNOTE_METRICS_ENABLED"] != "0":
         problems.append(
             "PYANNOTE_METRICS_ENABLED is not '0': pyannote telemetry would "
             "phone home to otel.pyannote.ai (ADR-0001)"
+        )
+    if enforced["HF_HUB_DISABLE_TELEMETRY"] != "1":
+        problems.append(
+            "HF_HUB_DISABLE_TELEMETRY is not '1': huggingface_hub telemetry "
+            "would phone home (ADR-0001)"
         )
     if enforced["HF_HUB_OFFLINE"] != "1":
         problems.append(

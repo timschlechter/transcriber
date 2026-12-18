@@ -82,6 +82,11 @@ class StageSource:
 
     def words(self) -> list[merge.Word]:
         """The transcribed words, adapted to the seam's ``Word`` type."""
+        # TRAP: the two Word dataclasses carry the SAME fields in
+        # DIFFERENT order — asr.Word(text, start, end) vs merge.Word
+        # (start, end, text). Positional construction across the two
+        # compiles and runs but silently mis-times everything; convert by
+        # attribute, never positionally.
         return [
             merge.Word(start=word.start, end=word.end, text=word.text)
             for word in self._words

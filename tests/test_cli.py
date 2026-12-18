@@ -3,13 +3,16 @@
 The pipeline itself is exercised through the seam in ``test_pipeline.py``;
 these tests pin the CLI's half: every flag parses, the defaults are the
 spec's (Dutch, no speaker count, never overwriting, artifacts next to the
-input, ephemeral intermediate WAV), and the pipeline is delegated to —
-with a clean message and a low exit code when a run is refused. The
-``rename`` subcommand (ticket 07) is pinned here too: it delegates to the
-rename operation and reports refusals the same way.
+input, ephemeral intermediate WAV), the one-time-download flag is the only
+opt-out of offline mode, and the pipeline is delegated to — with a clean
+message and a low exit code when a run is refused. The ``rename``
+subcommand (ticket 07) is pinned here too: it delegates to the rename
+operation and reports refusals the same way.
 """
 
 from __future__ import annotations
+
+import os
 
 import pytest
 
@@ -80,6 +83,39 @@ def test_cli_defaults_are_the_specs_defaults(pipeline_calls, tmp_path):
         "output_dir": None,
         "keep_wav": False,
     }
+
+
+def test_cli_download_models_flag_lowers_offline_mode_before_the_run(
+    pipeline_calls, monkeypatch, tmp_path
+):
+    # The explicit first-run flag: the CLI puts HF_HUB_OFFLINE=0 in the
+    # environment — before anything imports huggingface_hub, which is why
+    # the pipeline is imported lazily — and the contract check permits the
+    # one-time download through the flag-tied allowance.
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+
+    code = cli.main([str(tmp_path / "meeting.m4a"), "--download-models"])
+
+    assert code == 0
+    assert os.environ["HF_HUB_OFFLINE"] == "0"
+    assert len(pipeline_calls) == 1
+
+
+def test_cli_refuses_an_ambient_offline_opt_out_without_the_flag(
+    pipeline_calls, monkeypatch, tmp_path, capsys
+):
+    # Without the flag the contract stays strict: even an exported
+    # HF_HUB_OFFLINE=0 is refused with a clean one-line report pointing
+    # at --download-models — and nothing of the pipeline runs.
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+
+    code = cli.main([str(tmp_path / "meeting.m4a")])
+
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "--download-models" in err
+    assert "Traceback" not in err
+    assert pipeline_calls == []
 
 
 def test_cli_reports_a_refused_run_cleanly(tmp_path, monkeypatch, capsys):

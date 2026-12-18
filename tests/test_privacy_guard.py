@@ -13,8 +13,10 @@ survive any refactor:
 2. the locally-hosted ``community-1`` pipeline is what this project selects,
    and the server-processed ``precision-2`` pipeline never appears in the
    project's own source;
-3. the offline setting is honored — by the hub library at its import, and by
-   the documented one-time-download opt-out;
+3. the offline setting is honored — by the hub library at its import — and
+   the one-time-download opt-out is the explicit ``--download-models``
+   flag: with it ``HF_HUB_OFFLINE=0`` is allowed, and without it even an
+   exported ``HF_HUB_OFFLINE=0`` is still refused;
 4. ``privacy.verify()`` bites: it raises when the contract is broken
    in-process, so removing a wiring line fails this suite loudly instead of
    letting the contract slip away unnoticed.
@@ -100,6 +102,26 @@ for name, seen in observed.items():
     assert seen["HF_HUB_DISABLE_TELEMETRY"] == "1", (name, seen)
 """
 
+#: The flag-path probe, run in a fresh interpreter: the CLI's first-run
+#: step lowers HF_HUB_OFFLINE *before* anything imports huggingface_hub,
+#: which reads the setting once, at its own import. The probe imports the
+#: CLI module first — which must stay free of the hub — then runs the flag
+#: step, then imports the hub and reads the setting back.
+_DOWNLOAD_FLAG_PROBE = """\
+import os
+from transcriber import cli
+
+cli._enable_first_run_download()
+
+import huggingface_hub.constants
+
+assert not huggingface_hub.constants.HF_HUB_OFFLINE, (
+    "HF_HUB_OFFLINE=0 was not in force when the hub was imported"
+)
+assert os.environ["PYANNOTE_METRICS_ENABLED"] == "0"
+assert os.environ["HF_HUB_DISABLE_TELEMETRY"] == "1"
+"""
+
 
 def _clean_env(**overrides: str) -> dict[str, str]:
     env = dict(os.environ)
@@ -168,18 +190,32 @@ def test_offline_mode_is_in_force_when_the_hub_is_imported():
     assert result.returncode == 0, result.stderr
 
 
-def test_a_deliberate_one_time_download_can_opt_out_of_offline_mode():
-    # HF_HUB_OFFLINE is defaulted (setdefault), not forced: the one-time
-    # gated model download opts out with HF_HUB_OFFLINE=0 for that single
-    # step. The forced telemetry settings must still be in force then.
-    result = _run_fresh(
-        "import os, transcriber; "
-        "assert os.environ['HF_HUB_OFFLINE'] == '0', "
-        "os.environ.get('HF_HUB_OFFLINE'); "
-        "assert os.environ['PYANNOTE_METRICS_ENABLED'] == '0'; "
-        "assert os.environ['HF_HUB_DISABLE_TELEMETRY'] == '1'",
-        HF_HUB_OFFLINE="0",
-    )
+def test_the_one_time_download_opt_out_is_the_flag_not_the_ambient_env(monkeypatch):
+    # The one-time gated download is opted into explicitly — the CLI's
+    # --download-models flag — and privacy.verify() permits HF_HUB_OFFLINE=0
+    # only through that flag-tied allowance. Without it the contract stays
+    # strict: even an exported HF_HUB_OFFLINE=0 is refused, the message
+    # pointing at the flag. The forced telemetry settings stay in force in
+    # both directions.
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    enforced = privacy.verify(download_models=True)
+    assert enforced["HF_HUB_OFFLINE"] == "0"
+    assert enforced["PYANNOTE_METRICS_ENABLED"] == "0"
+    assert enforced["HF_HUB_DISABLE_TELEMETRY"] == "1"
+
+    with pytest.raises(privacy.PrivacyViolation) as excinfo:
+        privacy.verify()
+    assert "--download-models" in str(excinfo.value)
+
+
+def test_the_flag_lowers_offline_mode_before_the_hub_is_imported():
+    # The hub reads HF_HUB_OFFLINE once, at its own import. The flag path
+    # must put HF_HUB_OFFLINE=0 in the environment before anything imports
+    # the hub — which is why the CLI imports the pipeline (and through it
+    # asr -> mlx_whisper -> huggingface_hub) only after acting on the
+    # flag. The probe proves the env value at the hub-import moment, in a
+    # fresh interpreter: no model, no network, no token.
+    result = _run_fresh(_DOWNLOAD_FLAG_PROBE)
     assert result.returncode == 0, result.stderr
 
 

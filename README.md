@@ -51,11 +51,13 @@ Because the diarization pipeline is gated:
 
 ### 4. First run (the one-time download)
 
-The tool is **offline by default**: importing the package sets `HF_HUB_OFFLINE=1` ([privacy.py](src/transcriber/privacy.py)). The first run therefore downloads the models with that guard lifted for the single step — the documented opt-out:
+The tool is **offline by default**: importing the package sets `HF_HUB_OFFLINE=1` ([privacy.py](src/transcriber/privacy.py)). The first run downloads the models with an **explicit opt-in** — the `--download-models` flag, the only sanctioned online moment:
 
 ```sh
-HF_HUB_OFFLINE=0 uv run transcribe /path/to/recording.mp4
+uv run transcribe --download-models /path/to/recording.mp4
 ```
+
+The flag is the *only* way to go online: it puts `HF_HUB_OFFLINE=0` in the environment before anything imports the hub library, and the privacy check permits it solely through that flag-tied allowance. An exported `HF_HUB_OFFLINE=0` without the flag is refused with exit 1 — the contract is enforced, not ambient.
 
 Both models are cached after this; every later run needs no network. If the Dutch text disappoints, the manual fallback model is `mlx-community/whisper-large-v3-mlx` (a deliberate switch, not automatic).
 
@@ -72,6 +74,7 @@ uv run transcribe <recording> [options]
 | `--force` | overwrite existing transcript artifacts instead of refusing |
 | `--output-dir DIR` | write the artifacts here (created if missing) instead of next to the input |
 | `--keep-wav` | keep the intermediate WAV instead of deleting it after the run |
+| `--download-models` | one-time first run: go online to download the models (the only sanctioned online moment) |
 
 Example:
 
@@ -97,10 +100,10 @@ The local-only contract ([ADR-0001](docs/adr/0001-local-only.md)) is wired at **
 
 - `PYANNOTE_METRICS_ENABLED=0` — **forced**: pyannote telemetry is on by default and would phone file duration and speaker counts to `otel.pyannote.ai`. An ambient value in your environment never wins.
 - `HF_HUB_DISABLE_TELEMETRY=1` — **forced**: huggingface_hub telemetry off for the same reason.
-- `HF_HUB_OFFLINE=1` — **defaulted**: offline by default; the one-time model download opts out with `HF_HUB_OFFLINE=0` for that single step (the only sanctioned online moment).
+- `HF_HUB_OFFLINE=1` — **defaulted**: offline by default; the one-time model download opts in explicitly with the `--download-models` flag, which is the only sanctioned online moment — an exported `HF_HUB_OFFLINE=0` without the flag is refused.
 - The locally-hosted `pyannote/speaker-diarization-community-1` pipeline is the only pipeline this project may load; the server-processed variant that shares its API is banned.
 
-These invariants are enforced by a model-free, network-free **guard test suite** ([tests/test_privacy_guard.py](tests/test_privacy_guard.py)): it proves telemetry is off at the moment pyannote is imported, that the locally-hosted pipeline is the one selected, that the banned pipeline appears nowhere in project source, that offline mode is in force when the hub library imports, that the documented download opt-out works while telemetry stays off, and that `privacy.verify()` — which the CLI calls at start-up — raises when the contract is broken.
+These invariants are enforced by a model-free, network-free **guard test suite** ([tests/test_privacy_guard.py](tests/test_privacy_guard.py)): it proves telemetry is off at the moment pyannote is imported, that the locally-hosted pipeline is the one selected, that the banned pipeline appears nowhere in project source, that offline mode is in force when the hub library imports, that `HF_HUB_OFFLINE=0` is in force before the hub imports exactly when — and only when — the `--download-models` flag is used, and that `privacy.verify()` — which the CLI calls at start-up — raises when the contract is broken.
 
 ### Speaker rename is cheap and lossless
 

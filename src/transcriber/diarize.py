@@ -20,6 +20,17 @@ from transcriber.merge import Turn
 #: ADR-0002). The server-processed variant is banned and never used.
 PIPELINE_ID = "pyannote/speaker-diarization-community-1"
 
+#: The pipeline is pinned to a frozen commit, not tracking ``main``.
+#: Supply-chain hardening: pyannote checkpoints are pickles
+#: (``pytorch_model.bin``) that pyannote itself deserializes with
+#: ``weights_only=False``, so torch's ``weights_only=True`` default does
+#: not guard that path, and the community-1 repo offers no safetensors.
+#: The pin makes the tool load a known-good artifact instead of whatever
+#: the hub happens to serve. To update: review the new commit at
+#: hf.co/pyannote/speaker-diarization-community-1, bump this hash, and
+#: keep the guard suite green.
+PIPELINE_REVISION = "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee"
+
 
 def load_pipeline():
     """Load the locally-hosted community-1 pipeline onto the Mac's GPU.
@@ -27,13 +38,13 @@ def load_pipeline():
     This is the only pipeline this project may load (ADR-0001, ADR-0002):
     the locally-hosted ``community-1`` on torch's MPS backend, with no HF
     token — the models are served from the local cache with
-    ``HF_HUB_OFFLINE=1`` in force. The one-time gated download belongs to
-    the human first-run ticket.
+    ``HF_HUB_OFFLINE=1`` in force, pinned to ``PIPELINE_REVISION``. The
+    one-time gated download belongs to the human first-run ticket.
     """
     import torch
     from pyannote.audio import Pipeline
 
-    pipeline = Pipeline.from_pretrained(PIPELINE_ID)
+    pipeline = Pipeline.from_pretrained(PIPELINE_ID, revision=PIPELINE_REVISION)
     return pipeline.to(torch.device("mps"))
 
 

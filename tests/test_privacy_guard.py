@@ -11,8 +11,8 @@ survive any refactor:
    reads ``PYANNOTE_METRICS_ENABLED`` at its own import time, so a value
    that is only correct afterwards is too late;
 2. the locally-hosted ``community-1`` pipeline is what this project selects,
-   and the server-processed ``precision-2`` pipeline never appears in the
-   project's own source;
+   pinned to a frozen revision, and the server-processed ``precision-2``
+   pipeline never appears in the project's own source;
 3. the offline setting is honored — by the hub library at its import — and
    the one-time-download opt-out is the explicit ``--download-models``
    flag: with it ``HF_HUB_OFFLINE=0`` is allowed, and without it even an
@@ -29,6 +29,7 @@ tokens or downloads are involved, and nothing touches the network.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -158,6 +159,16 @@ def test_the_locally_hosted_community_1_pipeline_is_the_selected_pipeline():
     # only pipeline this project may load; it is what the diarization
     # stage selects.
     assert diarize.PIPELINE_ID == "pyannote/speaker-diarization-community-1"
+
+
+def test_the_pipeline_is_pinned_to_a_frozen_revision():
+    # Supply-chain hardening alongside the privacy contract: pyannote
+    # checkpoints are pickles (pytorch_model.bin) that pyannote itself
+    # deserializes with weights_only=False — torch's weights_only=True
+    # default does not guard that path — and community-1 ships no
+    # safetensors. The pin is what keeps the loaded artifact from silently
+    # changing: a full 40-hex-digit commit SHA, not a branch name.
+    assert re.fullmatch(r"[0-9a-f]{40}", diarize.PIPELINE_REVISION)
 
 
 def test_the_server_processed_pipeline_never_appears_in_project_source():

@@ -240,8 +240,9 @@ def test_mps_fallback_env_alone_can_be_enough(tmp_path):
 def test_load_pipeline_uses_the_locally_hosted_pipeline_on_mps(monkeypatch):
     # The loading path is the privacy-critical seam: it must load exactly
     # the locally-hosted community-1 pipeline — never the server-processed
-    # variant — with no HF token, and place it on torch's MPS backend.
-    # pyannote.audio is faked here so no model or network is touched.
+    # variant — pinned to the frozen revision, with no HF token, and place
+    # it on torch's MPS backend. pyannote.audio is faked here so no model
+    # or network is touched.
     import sys
     import types
 
@@ -264,7 +265,11 @@ def test_load_pipeline_uses_the_locally_hosted_pipeline_on_mps(monkeypatch):
     pipeline = diarize.load_pipeline()
 
     assert calls == [
-        ("from_pretrained", "pyannote/speaker-diarization-community-1", {}),
+        (
+            "from_pretrained",
+            "pyannote/speaker-diarization-community-1",
+            {"revision": diarize.PIPELINE_REVISION},
+        ),
         ("to", torch.device("mps")),
     ]
     assert pipeline is not None

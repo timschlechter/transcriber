@@ -85,12 +85,22 @@ def _fixed_turns() -> list[diarize.Turn]:
     ]
 
 
-def test_stage_source_adapts_the_stage_objects_to_the_seam():
-    # asr.Word is (text, start, end) while merge.Word is (start, end,
-    # text), and diarize.Turn and merge.Turn are structurally identical
-    # but distinct classes (dataclass equality is class-scoped): the
-    # adapter must convert by attribute, without the stage modules
-    # changing shape.
+def test_the_stages_use_the_merge_modules_word_and_turn_types():
+    # One canonical word and turn type (repo-hygiene 02): a word and a
+    # diarization turn are defined once, in the pure merge module, and
+    # the stage modules use those same types. Pinned by identity — the
+    # old asr.Word carried the same fields in a different order, and a
+    # future reintroduction of a lookalike stage type would reopen the
+    # positional-swap hazard silently.
+    assert asr.Word is merge.Word
+    assert diarize.Turn is merge.Turn
+
+
+def test_stage_source_passes_words_and_turns_straight_across_the_seam():
+    # One canonical word and turn type across the stages: the stages emit
+    # the merge module's own types, so the adapter has nothing to convert —
+    # the words and turns the seam consumes are exactly the ones the
+    # stages produced.
     source = pipeline.StageSource(words=_fixed_words(), turns=_fixed_turns())
 
     assert source.words() == [
@@ -102,6 +112,7 @@ def test_stage_source_adapts_the_stage_objects_to_the_seam():
         merge.Turn(start=0.0, end=1.4, speaker="SPEAKER_00"),
         merge.Turn(start=1.4, end=2.0, speaker="SPEAKER_01"),
     ]
+
 
 def test_the_slice_runs_end_to_end_through_the_seam_with_fixed_words_and_turns(
     tmp_path, capsys

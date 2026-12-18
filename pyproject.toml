@@ -14,6 +14,7 @@ transcribe = "transcriber.cli:main"
 
 [dependency-groups]
 dev = [
+    "pre-commit>=4.7.0",
     "pytest>=8.0",
     "ruff>=0.17.8",
 ]

@@ -1,0 +1,39 @@
+# Pre-commit guardrail (ticket 04): committing anything in this repo runs
+# ruff and the fast, model-free test subset before the commit lands —
+# closing the standing missed opportunity the retro found: an 80-test
+# suite that nothing ever ran. The model-backed suites stay local by
+# design and still run via `uv run pytest -q`.
+#
+# The subset boundary is drawn by import reality, not by test speed: the
+# five files below never import a model library (mlx_whisper, torch,
+# pyannote) at collection time, so they run in seconds and need no
+# models, tokens or network. The five excluded files — test_asr,
+# test_cli, test_diarize, test_pipeline, test_rename — pull a model
+# library in directly (torch, pyannote.core in test_diarize) or
+# transitively (pipeline -> asr -> mlx_whisper, which test_cli,
+# test_pipeline and test_rename all reach through their own pipeline
+# import). Those are the ticket's "transcription, diarization" suites
+# plus the three CLI/pipeline/rename files whose imports reach the same
+# libraries; they are not deleted or modified and stay runnable locally.
+#
+# Both hooks are `language: system` and invoke the uv-managed
+# environment directly — no separate hook environment is installed.
+# `pass_filenames: false` makes each hook run its own command on every
+# commit, whatever files are staged. pre-commit itself is a dev
+# dependency (pyproject.toml), so this config is reproducible; after a
+# clone or in a fresh worktree, run `uv run pre-commit install` once —
+# it writes the git hook shared by every worktree of this repo, so the
+# guardrail is active repo-wide.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (fast static check)
+        entry: uv run ruff check .
+        language: system
+        pass_filenames: false
+      - id: pytest-fast
+        name: pytest (fast, model-free subset)
+        entry: uv run pytest -q tests/test_audio.py tests/test_ffmpeg.py tests/test_merge.py tests/test_privacy.py tests/test_privacy_guard.py
+        language: system
+        pass_filenames: false
